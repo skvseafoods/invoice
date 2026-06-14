@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SKV Seafoods – Invoice Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;900&family=Noto+Sans:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --navy:#1a237e;--navy-light:#3949ab;--navy-bg:#e8eaf6;--navy-border:#9fa8da;
+  --green:#1b5e20;--green-light:#2e7d32;--green-bg:#e8f5e9;--green-border:#a5d6a7;
+  --red:#b71c1c;--red-bg:#ffebee;--red-border:#ef9a9a;
+  --orange:#e65100;--orange-bg:#fff3e0;--orange-border:#ffcc80;
+  --border:#c5cae9;--text:#1a1a2e;--muted:#666;
+}
+body{font-family:'Noto Sans Tamil','Noto Sans',sans-serif;background:#eef0fb;color:var(--text);min-height:100vh}
+.topbar{background:var(--navy);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,0.3)}
+.topbar-title{color:#fff;font-weight:800;font-size:15px;letter-spacing:.5px}
+.topbar-btns{display:flex;gap:10px;align-items:center}
+.btn-print{background:#fff;color:var(--navy);border:none;border-radius:6px;padding:8px 18px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+.btn-print:hover{background:#dbe4ff}
+.btn-new{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.5);border-radius:6px;padding:8px 18px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+.btn-new:hover{background:rgba(255,255,255,.1)}
+.inv-counter{background:rgba(255,255,255,.15);color:#fff;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600}
+.editor{max-width:860px;margin:0 auto;padding:20px 14px 40px}
+.card{background:#fff;border-radius:10px;border:1.5px solid var(--border);margin-bottom:16px;overflow:hidden}
+.card-header{padding:10px 14px;font-size:14px;font-weight:700;color:#fff;display:flex;justify-content:space-between;align-items:center}
+.ch-navy{background:var(--navy)}
+.ch-green{background:var(--green-light)}
+.card-body{padding:14px}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.field-label{font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600}
+.field-input{width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;color:var(--navy);background:#f8f9ff;outline:none;transition:border .15s}
+.field-input:focus{border-color:var(--navy-light)}
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{background:var(--navy-bg);color:var(--navy);font-weight:700;padding:9px 10px;border:1px solid var(--navy-border);font-size:12px;text-align:center}
+.tbl td{padding:5px 6px;border:1px solid #d1d9f5;font-size:12px;text-align:center;vertical-align:middle}
+.tbl tr:nth-child(even) td{background:#f8f9ff}
+.tbl-total td{background:var(--navy-bg)!important;font-weight:800;font-size:13px}
+.tbl-ph th{background:#2e7d32;color:#fff;border-color:var(--green-border)}
+.tbl-ph td{border-color:#c8e6c9}
+.tbl-ph tr:nth-child(even) td{background:#f1f8e9}
+.tbl-ph tr.overpaid td{background:#fff8e1!important}
+.tbl-ph tr.overpaid .bal-cell{color:#e65100;font-weight:700}
+.tbl-ph tr.balanced td{background:#e8f5e9!important}
+/* KEY FIX: inputs in table must NOT re-render on each keystroke */
+.tbl-input{width:100%;border:1px solid #c5cae9;border-radius:4px;padding:4px 7px;font-size:12px;font-family:inherit;color:var(--navy);background:#f8f9ff;outline:none;text-align:center}
+.tbl-input:focus{border-color:var(--navy-light);background:#fff}
+.tbl-input.num{text-align:right}
+select.tbl-input{cursor:pointer;padding:4px 4px}
+.del-btn{background:none;border:none;cursor:pointer;color:#c62828;font-size:16px;padding:0 4px;line-height:1}
+.add-btn{background:var(--navy-bg);border:1.5px solid var(--navy-border);border-radius:6px;padding:7px 16px;font-size:12px;font-weight:700;color:var(--navy);cursor:pointer;font-family:inherit;margin:10px 0 0 0}
+.add-btn-g{background:var(--green-bg);border-color:var(--green-border);color:var(--green-light)}
+/* SUMMARY */
+.summary-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px}
+.sum-box{border-radius:8px;padding:14px 16px;text-align:center}
+.sum-box .s-label{font-size:11px;font-weight:700;margin-bottom:6px}
+.sum-box .s-val{font-size:19px;font-weight:900}
+.sb-navy{background:var(--navy-bg);border:1.5px solid var(--navy-border)}
+.sb-navy .s-label{color:var(--navy-light)}.sb-navy .s-val{color:var(--navy)}
+.sb-green{background:var(--green-bg);border:1.5px solid var(--green-border)}
+.sb-green .s-label{color:var(--green-light)}.sb-green .s-val{color:var(--green)}
+.sb-red{background:var(--red-bg);border:1.5px solid var(--red-border)}
+.sb-red .s-label{color:#c62828}.sb-red .s-val{color:var(--red)}
+.sb-orange{background:var(--orange-bg);border:1.5px solid var(--orange-border)}
+.sb-orange .s-label{color:#bf360c}.sb-orange .s-val{color:var(--orange)}
+/* RUNNING CREDIT BOX */
+.running-credit-box{margin-top:12px;padding:12px 16px;background:var(--orange-bg);border:2px solid var(--orange-border);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.rc-left{flex:1}
+.rc-label{font-size:12px;font-weight:700;color:#bf360c}
+.rc-sublabel{font-size:11px;color:#e65100;margin-top:2px}
+.rc-right{display:flex;align-items:center;gap:10px}
+.rc-val{font-size:20px;font-weight:900;color:var(--orange)}
+.rc-edit-btn{background:#e65100;color:#fff;border:none;border-radius:5px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
+.rc-edit-btn:hover{background:#bf360c}
+.rc-input-row{display:none;margin-top:8px;align-items:center;gap:8px}
+.rc-input-row.visible{display:flex}
+.rc-input{border:1.5px solid var(--orange-border);border-radius:5px;padding:6px 10px;font-size:14px;font-weight:700;color:var(--orange);background:#fff;outline:none;width:160px;font-family:inherit;text-align:right}
+.rc-save-btn{background:#1b5e20;color:#fff;border:none;border-radius:5px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.updated-tag{background:#1b5e20;color:#fff;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700;margin-left:6px;display:none}
+.updated-tag.show{display:inline-block}
+@media print{.topbar,.no-print{display:none!important}body{background:#fff}.editor{padding:0;max-width:100%}}
+</style>
+</head>
+<body>
+
+<div class="topbar no-print">
+  <span class="topbar-title">🐟 SKV SEAFOODS — Invoice Generator</span>
+  <div class="topbar-btns">
+    <span class="inv-counter" id="inv-counter-display"></span>
+    <button class="btn-new" onclick="newInvoice()">+ புதிய Invoice</button>
+    <button class="btn-print" onclick="printInvoice()">🖨 Print / PDF</button>
+  </div>
+</div>
+
+<div class="editor">
+
+  <!-- META -->
+  <div class="card">
+    <div class="card-header ch-navy"><span>Invoice Details</span></div>
+    <div class="card-body">
+      <div class="meta-grid" style="grid-template-columns:1fr 1fr 1fr 1fr">
+        <div>
+          <div class="field-label">வாடிக்கையாளர் (Customer)</div>
+          <input class="field-input" id="customer" value="3 Star &amp; Mesiyan">
+        </div>
+        <div>
+          <div class="field-label">தேதி (Date)</div>
+          <input class="field-input" id="inv-date" type="date" value="2026-04-10">
+        </div>
+        <div>
+          <div class="field-label">Invoice எண் <span style="font-size:10px;color:#3949ab">(தானாக)</span></div>
+          <input class="field-input" id="inv-no" value="INV-2026-047">
+        </div>
+        <div>
+          <div class="field-label" style="color:#bf360c;font-weight:700">முன் பற்று (₹) — முந்தைய Invoice கடன்</div>
+          <input class="field-input" id="prev-credit" type="number" min="0" step="0.01" value="0" oninput="recalc()" onchange="recalc();saveState()" style="border-color:#ffcc80;background:#fff8f0;color:#e65100;font-weight:700;font-size:14px;text-align:right">
+          <div style="font-size:10px;color:#bf360c;margin-top:3px">முந்தைய Invoice-ல் மிச்சமான பற்று தொகை</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ITEMS TABLE -->
+  <div class="card">
+    <div class="card-header ch-navy">
+      <span>வாங்கிய மீன் விவரங்கள்</span>
+      <span id="total-badge" style="background:rgba(255,255,255,.2);padding:3px 12px;border-radius:12px;font-size:13px"></span>
+    </div>
+    <div class="card-body" style="padding:0">
+      <table class="tbl">
+        <thead><tr>
+          <th style="width:26%">மீன் வகை</th>
+          <th style="width:20%">எடை (கிலோ)</th>
+          <th style="width:22%">விலை / கிலோ (₹)</th>
+          <th style="width:22%">தொகை (₹)</th>
+          <th style="width:10%"></th>
+        </tr></thead>
+        <tbody id="items-body"></tbody>
+        <tfoot><tr class="tbl-total">
+          <td colspan="3" style="text-align:right;padding-right:16px">மொத்த விலை</td>
+          <td id="items-total-cell" style="color:var(--navy);font-size:14px"></td>
+          <td></td>
+        </tr></tfoot>
+      </table>
+      <div style="padding:10px 14px">
+        <button class="add-btn" onclick="addItem()">+ மீன் வகை சேர்க்க</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENT HISTORY -->
+  <div class="card">
+    <div class="card-header ch-green"><span>கட்டண வரலாறு (PAYMENT HISTORY)</span></div>
+    <div class="card-body" style="padding:0">
+      <table class="tbl tbl-ph">
+        <thead><tr>
+          <th style="width:14%">தேதி</th>
+          <th style="width:22%">விவரம்</th>
+          <th style="width:16%">தொகை (₹)</th>
+          <th style="width:22%">மொத்த செலுத்திய தொகை (₹)</th>
+          <th style="width:18%">இருப்பு / பற்று (₹)</th>
+          <th style="width:8%"></th>
+        </tr></thead>
+        <tbody id="pay-body"></tbody>
+      </table>
+      <div style="padding:10px 14px">
+        <button class="add-btn add-btn-g" onclick="addPayment()">+ கட்டணம் சேர்க்க</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="card">
+    <div class="card-header ch-navy"><span>சுருக்கம் (Summary)</span></div>
+    <div class="card-body">
+      <div class="summary-grid">
+        <div class="sum-box sb-navy">
+          <div class="s-label">மொத்த விலை</div>
+          <div class="s-val" id="s-total">₹ 0.00</div>
+        </div>
+        <div class="sum-box sb-green">
+          <div class="s-label">மொத்த செலுத்திய தொகை</div>
+          <div class="s-val" id="s-paid">₹ 0.00</div>
+        </div>
+        <div class="sum-box sb-red" id="s-balance-box">
+          <div class="s-label">இருப்பு (Outstanding)</div>
+          <div class="s-val" id="s-balance">₹ 0.00</div>
+        </div>
+        <div class="sum-box sb-orange">
+          <div class="s-label">பற்று (Credit)</div>
+          <div class="s-val" id="s-credit">₹ 0.00</div>
+        </div>
+      </div>
+
+      <!-- UPDATED RUNNING CREDIT — auto calculated, read only -->
+      <div class="running-credit-box" style="margin-top:12px">
+        <div class="rc-left">
+          <div class="rc-label" style="font-size:14px">புதுப்பிக்கப்பட்ட நடப்பு பற்று <span id="updated-tag" class="updated-tag"></span></div>
+          <div style="font-size:11px;color:#888;margin-top:2px">முன் பற்று + தற்போதைய பற்று = புதிய நடப்பு பற்று</div>
+          <div class="rc-sublabel" id="rc-formula-label" style="margin-top:4px;font-size:12px;color:#e65100"></div>
+        </div>
+        <div class="rc-right" style="flex-direction:column;align-items:flex-end;gap:4px">
+          <div class="rc-val" id="s-running-credit" style="font-size:22px">₹ 0.00</div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /editor -->
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'skv_invoice_state';
+const DUE_OPTIONS = [
+  'முதல் கட்டணம்',
+  'இரண்டாம் கட்டணம்',
+  'மூன்றாம் கட்டணம்',
+  'நான்காம் கட்டணம்',
+  'ஐந்தாம் கட்டணம்',
+  'ஆறாம் கட்டணம்',
+  'இறுதி கட்டணம்',
+  'கூடுதல் செலுத்துதல்',
+  'முன்பணம்',
+];
+
+const fmt  = n => '₹ ' + Math.abs(Number(n)).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtN = n => Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+// Date helpers: store as YYYY-MM-DD (native date input), display as DD-MM-YYYY
+function toDisplay(ymd){ if(!ymd)return ''; const [y,m,d]=ymd.split('-'); return `${d}-${m}-${y}`; }
+
+let items, payments, runningCredit, lastInvoiceNo;
+
+function loadState(){
+  try{
+    const s = localStorage.getItem(STORAGE_KEY);
+    if(s){
+      const d = JSON.parse(s);
+      items         = d.items         || defaultItems();
+      payments      = d.payments      || defaultPayments();
+      runningCredit = d.runningCredit != null ? d.runningCredit : 0;
+      lastInvoiceNo = d.lastInvoiceNo || 'INV-2026-047';
+    } else { resetToDefaults(); }
+  } catch(e){ resetToDefaults(); }
+}
+
+function saveState(){
+  const state = {
+    items, payments, runningCredit,
+    lastInvoiceNo: document.getElementById('inv-no').value || lastInvoiceNo,
+    customer: document.getElementById('customer').value,
+    invDate:  document.getElementById('inv-date').value,
+    invNo:    document.getElementById('inv-no').value,
+  };
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
+}
+
+function defaultItems(){
+  return [
+    {id:1,type:'700VL-C',weight:'1.250',rate:'1400.00'},
+    {id:2,type:'500VL-C',weight:'2.000',rate:'1100.00'},
+    {id:3,type:'300VL-S',weight:'0.900',rate:'1050.00'},
+    {id:4,type:'200VL-S',weight:'0.250',rate:'900.00'},
+    {id:5,type:'100VL-S',weight:'1.000',rate:'750.00'},
+    {id:6,type:'OP I',weight:'1.250',rate:'500.00'},
+    {id:7,type:'NL I',weight:'1.000',rate:'600.00'},
+    {id:8,type:'NL II',weight:'2.000',rate:'150.00'},
+    {id:9,type:'CF I',weight:'8.000',rate:'380.00'},
+    {id:10,type:'CF II',weight:'7.500',rate:'100.00'},
+  ];
+}
+function defaultPayments(){
+  return [
+    {id:1,date:'2026-04-11',desc:'முதல் கட்டணம்',amount:'5000.00'},
+    {id:2,date:'2026-04-18',desc:'இரண்டாம் கட்டணம்',amount:'3000.00'},
+    {id:3,date:'2026-04-25',desc:'மூன்றாம் கட்டணம்',amount:'2000.00'},
+    {id:4,date:'2026-05-02',desc:'இறுதி கட்டணம்',amount:'1185.00'},
+    {id:5,date:'2026-05-09',desc:'கூடுதல் செலுத்துதல்',amount:'500.00'},
+  ];
+}
+function resetToDefaults(){
+  items         = defaultItems();
+  payments      = defaultPayments();
+  runningCredit = 0;
+  lastInvoiceNo = 'INV-2026-047';
+}
+
+// ─── NEXT INVOICE NUMBER ──────────────────────────────────────────────────────
+function nextInvoiceNo(current){
+  const m = current.match(/^(.*?)(\d+)$/);
+  if(!m) return current;
+  const num = parseInt(m[2],10)+1;
+  return m[1] + String(num).padStart(m[2].length,'0');
+}
+
+// ─── RENDER ITEMS (stable — no full re-render on input) ──────────────────────
+function renderItems(){
+  const tbody = document.getElementById('items-body');
+  tbody.innerHTML='';
+  items.forEach(it=>{
+    const total=(parseFloat(it.weight)||0)*(parseFloat(it.rate)||0);
+    const tr=document.createElement('tr');
+    tr.dataset.id=it.id;
+    tr.innerHTML=`
+      <td><input class="tbl-input" data-field="type" data-id="${it.id}" value="${escH(it.type)}"></td>
+      <td><input class="tbl-input num" data-field="weight" data-id="${it.id}" value="${it.weight}" inputmode="decimal"></td>
+      <td><input class="tbl-input num" data-field="rate" data-id="${it.id}" value="${it.rate}" inputmode="decimal"></td>
+      <td class="row-total" style="font-weight:700;color:var(--navy)">${fmtN(total)}</td>
+      <td><button class="del-btn" onclick="removeItem(${it.id})">✕</button></td>`;
+    tbody.appendChild(tr);
+  });
+  recalc();
+}
+
+// Delegate: listen on tbody, NOT re-render per keystroke
+document.addEventListener('DOMContentLoaded',()=>{
+  const ib = document.getElementById('items-body');
+  ib.addEventListener('input', e=>{
+    const inp = e.target;
+    if(!inp.dataset.id) return;
+    const id=+inp.dataset.id, field=inp.dataset.field, val=inp.value;
+    items=items.map(it=>it.id===id?{...it,[field]:val}:it);
+    // Update only the total cell of this row
+    const row=inp.closest('tr');
+    const it=items.find(x=>x.id===id);
+    if(it && row){
+      const total=(parseFloat(it.weight)||0)*(parseFloat(it.rate)||0);
+      const tc=row.querySelector('.row-total');
+      if(tc) tc.textContent=fmtN(total);
+    }
+    recalc();
+    saveState();
+  });
+
+  const pb = document.getElementById('pay-body');
+  pb.addEventListener('input', e=>{
+    const inp=e.target;
+    if(!inp.dataset.id) return;
+    const id=+inp.dataset.id, field=inp.dataset.field, val=inp.value;
+    payments=payments.map(p=>p.id===id?{...p,[field]:val}:p);
+    recalc();
+    saveState();
+  });
+  pb.addEventListener('change', e=>{
+    const inp=e.target;
+    if(!inp.dataset.id) return;
+    const id=+inp.dataset.id, field=inp.dataset.field, val=inp.value;
+    payments=payments.map(p=>p.id===id?{...p,[field]:val}:p);
+    recalc();
+    saveState();
+  });
+});
+
+function addItem(){
+  items.push({id:Date.now(),type:'',weight:'0',rate:'0'});
+  renderItems();
+}
+function removeItem(id){
+  items=items.filter(it=>it.id!==id);
+  renderItems();
+  saveState();
+}
+
+// ─── RENDER PAYMENTS (stable — dropdown for desc, date picker for date) ───────
+function renderPayments(totalInvoice){
+  const tbody=document.getElementById('pay-body');
+  // Remember focused element
+  const focused = document.activeElement;
+  const focusedId = focused && focused.dataset ? focused.dataset.id : null;
+  const focusedField = focused && focused.dataset ? focused.dataset.field : null;
+
+  tbody.innerHTML='';
+  let cum=0;
+  payments.forEach((p,i)=>{
+    const amt=parseFloat(p.amount)||0;
+    cum+=amt;
+    const bal=totalInvoice-cum;
+    const isZero=Math.abs(bal)<0.005;
+    const isCredit=bal<-0.005;
+    let balHTML;
+    if(isZero) balHTML=`<span style="color:var(--green-light);font-weight:700">0.00 (சமன்)</span>`;
+    else if(bal>0) balHTML=`<span style="color:var(--red);font-weight:700">${fmtN(bal)} (இருப்பு)</span>`;
+    else balHTML=`<span class="bal-cell">${fmtN(Math.abs(bal))} (பற்று)</span>`;
+
+    // Build dropdown options
+    let opts='';
+    DUE_OPTIONS.forEach(o=>{
+      opts+=`<option value="${escH(o)}"${p.desc===o?' selected':''}>${o}</option>`;
+    });
+    // If current desc not in list, add it
+    if(p.desc && !DUE_OPTIONS.includes(p.desc)){
+      opts=`<option value="${escH(p.desc)}" selected>${escH(p.desc)}</option>`+opts;
+    }
+
+    let rowCls='';
+    if(isZero) rowCls='balanced';
+    else if(isCredit) rowCls='overpaid';
+
+    const tr=document.createElement('tr');
+    if(rowCls) tr.className=rowCls;
+    tr.innerHTML=`
+      <td><input class="tbl-input" type="date" data-id="${p.id}" data-field="date" value="${p.date||''}"></td>
+      <td><select class="tbl-input" data-id="${p.id}" data-field="desc">${opts}</select></td>
+      <td><input class="tbl-input num" data-id="${p.id}" data-field="amount" value="${p.amount}" inputmode="decimal"></td>
+      <td style="font-weight:600;color:var(--green-light)">${fmtN(cum)}</td>
+      <td>${balHTML}</td>
+      <td><button class="del-btn" onclick="removePay(${p.id})">✕</button></td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Restore focus if needed
+  if(focusedId && focusedField){
+    const el=tbody.querySelector(`[data-id="${focusedId}"][data-field="${focusedField}"]`);
+    if(el && el!==focused){
+      el.focus();
+      if(el.tagName==='INPUT' && el.setSelectionRange){
+        try{el.setSelectionRange(el.value.length,el.value.length);}catch(ex){}
+      }
+    }
+  }
+}
+
+function addPayment(){
+  payments.push({id:Date.now(),date:'',desc:'முதல் கட்டணம்',amount:'0'});
+  recalc();
+  saveState();
+}
+function removePay(id){
+  payments=payments.filter(p=>p.id!==id);
+  recalc();
+  saveState();
+}
+
+// ─── RECALC (pure display update, no DOM re-render of inputs) ─────────────────
+function recalc(){
+  const totalInvoice=items.reduce((s,it)=>s+(parseFloat(it.weight)||0)*(parseFloat(it.rate)||0),0);
+  const totalPaid=payments.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
+  const outstanding=Math.max(totalInvoice-totalPaid,0);
+  const currentCredit=Math.max(totalPaid-totalInvoice,0);
+  const prevCredit=parseFloat(document.getElementById('prev-credit').value)||0;
+  const updatedRunning=prevCredit+currentCredit;
+
+  document.getElementById('items-total-cell').textContent=fmtN(totalInvoice);
+  document.getElementById('total-badge').textContent=fmt(totalInvoice);
+  document.getElementById('s-total').textContent=fmt(totalInvoice);
+  document.getElementById('s-paid').textContent=fmt(totalPaid);
+  document.getElementById('s-balance').textContent=fmt(outstanding);
+  document.getElementById('s-credit').textContent=fmt(currentCredit);
+  document.getElementById('s-running-credit').textContent=fmt(updatedRunning);
+
+  // Tamil formula: முன் பற்று + தற்போதைய பற்று = புதுப்பிக்கப்பட்ட நடப்பு பற்று
+  document.getElementById('rc-formula-label').textContent=
+    `முன் பற்று ₹${fmtN(prevCredit)} + தற்போதைய பற்று ₹${fmtN(currentCredit)} = ₹${fmtN(updatedRunning)}`;
+
+  // Updated tag — show if there is any running credit
+  const updTag=document.getElementById('updated-tag');
+  if(updTag){
+    if(updatedRunning>0){
+      updTag.textContent=' ✓ புதுப்பிக்கப்பட்டது';
+      updTag.classList.add('show');
+    } else {
+      updTag.classList.remove('show');
+      updTag.textContent='';
+    }
+  }
+
+  const bb=document.getElementById('s-balance-box');
+  bb.className='sum-box '+(outstanding>0?'sb-red':'sb-green');
+
+  renderPayments(totalInvoice);
+  updateInvCounter();
+}
+
+// ─── RUNNING CREDIT EDIT ──────────────────────────────────────────────────────
+function editRunningCredit(){
+  const row=document.getElementById('rc-input-row');
+  row.classList.add('visible');
+  const inp=document.getElementById('rc-new-input');
+  inp.value=runningCredit||'';
+  inp.focus();
+  document.getElementById('rc-edit-btn').style.display='none';
+}
+function saveRunningCredit(){
+  const val=parseFloat(document.getElementById('rc-new-input').value)||0;
+  runningCredit=val;
+  document.getElementById('rc-input-row').classList.remove('visible');
+  document.getElementById('rc-edit-btn').style.display='';
+  const tag=document.getElementById('updated-tag');
+  tag.classList.add('show');
+  setTimeout(()=>tag.classList.remove('show'),3000);
+  recalc();
+  saveState();
+}
+function cancelRcEdit(){
+  document.getElementById('rc-input-row').classList.remove('visible');
+  document.getElementById('rc-edit-btn').style.display='';
+}
+
+// ─── INVOICE COUNTER (localStorage) ──────────────────────────────────────────
+function updateInvCounter(){
+  const no=document.getElementById('inv-no').value||lastInvoiceNo;
+  document.getElementById('inv-counter-display').textContent=`கடைசி Invoice: ${lastInvoiceNo}`;
+}
+
+// ─── NEW INVOICE ──────────────────────────────────────────────────────────────
+function newInvoice(){
+  if(!confirm('புதிய Invoice தொடங்கவா? தற்போதைய தரவு அழிக்கப்படும்.')) return;
+  // Save last invoice number
+  lastInvoiceNo=document.getElementById('inv-no').value||lastInvoiceNo;
+  const nextNo=nextInvoiceNo(lastInvoiceNo);
+  items=[{id:1,type:'',weight:'0',rate:'0'}];
+  payments=[];
+  // Keep running credit carried over
+  document.getElementById('customer').value='';
+  document.getElementById('inv-date').value='';
+  document.getElementById('inv-no').value=nextNo;
+  document.getElementById('updated-tag').classList.remove('show');
+  saveState();
+  renderItems();
+}
+
+// ─── PRINT ────────────────────────────────────────────────────────────────────
+function escH(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function printInvoice(){
+  const customer=document.getElementById('customer').value;
+  const invDateRaw=document.getElementById('inv-date').value;
+  const invDate=toDisplay(invDateRaw)||invDateRaw;
+  const invNo=document.getElementById('inv-no').value;
+  const totalInvoice=items.reduce((s,it)=>s+(parseFloat(it.weight)||0)*(parseFloat(it.rate)||0),0);
+  const totalPaid=payments.reduce((s,p)=>s+(parseFloat(p.amount)||0),0);
+  const outstanding=Math.max(totalInvoice-totalPaid,0);
+  const prevCredit=parseFloat(document.getElementById('prev-credit').value)||0;
+  const currentCredit=Math.max(totalPaid-totalInvoice,0);
+  const updatedRunning=prevCredit+currentCredit;
+  const now=new Date();
+  const printedAt=`${String(now.getDate()).padStart(2,'0')}-${String(now.getMonth()+1).padStart(2,'0')}-${now.getFullYear()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+
+  let itemRows='';
+  items.forEach((it,i)=>{
+    const total=(parseFloat(it.weight)||0)*(parseFloat(it.rate)||0);
+    itemRows+=`<tr style="background:${i%2===0?'#f8f9ff':'#fff'}">
+      <td>${escH(it.type)}</td>
+      <td>${parseFloat(it.weight).toFixed(3)}</td>
+      <td>${fmtN(it.rate)}</td>
+      <td style="font-weight:700">${fmtN(total)}</td></tr>`;
+  });
+
+  let payRows=''; let cum=0;
+  payments.forEach((p,i)=>{
+    const amt=parseFloat(p.amount)||0; cum+=amt;
+    const bal=totalInvoice-cum;
+    const isZero=Math.abs(bal)<0.005, isCredit=bal<-0.005;
+    let balText,balColor;
+    if(isZero){balText='0.00 (சமன்)';balColor='#1b5e20';}
+    else if(bal>0){balText=fmtN(bal)+' (இருப்பு)';balColor='#b71c1c';}
+    else{balText=fmtN(Math.abs(bal))+' (பற்று)';balColor='#e65100';}
+    const rowBg=isZero?'#e8f5e9':isCredit?'#fff8e1':i%2===0?'#f1f8e9':'#fff';
+    payRows+=`<tr style="background:${rowBg}">
+      <td>${toDisplay(p.date)||escH(p.date)}</td>
+      <td>${escH(p.desc)}</td>
+      <td>${fmtN(p.amount)}</td>
+      <td style="color:#1b5e20;font-weight:600">${fmtN(cum)}</td>
+      <td style="color:${balColor};font-weight:700">${balText}</td></tr>`;
+  });
+
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>Invoice ${invNo}</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans Tamil',sans-serif;background:#fff;color:#1a1a2e}
+.page{width:210mm;margin:0 auto;padding:18px;background:#fff}
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid #1a237e;padding-bottom:12px;margin-bottom:12px}
+.co-name{font-size:30px;font-weight:900;color:#1a237e;letter-spacing:1px}
+.co-sub{font-size:12px;font-weight:700;color:#1a237e;letter-spacing:3px;margin-top:2px}
+.inv-box{border:2px solid #1a237e;border-radius:8px;padding:8px 18px;text-align:center;min-width:130px}
+.inv-title-t{font-size:17px;font-weight:800;color:#1a237e}
+.inv-title-e{font-size:13px;color:#1a237e;font-weight:600}
+.meta{display:flex;gap:12px;margin-bottom:12px}
+.meta-box{flex:1;border:1.5px solid #b0bec5;border-radius:8px;padding:9px 12px;background:#f8f9ff}
+.meta-label{font-size:11px;color:#666;margin-bottom:3px}
+.meta-val{font-size:12px;font-weight:700;color:#1a237e}
+.meta-credit{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;text-align:right;padding:9px 14px;background:#fff3e0;border:1.5px solid #ffcc80;border-radius:8px}
+.meta-credit .cl{font-size:11px;color:#bf360c;font-weight:700}
+.meta-credit .cv{font-size:18px;font-weight:900;color:#e65100}
+.sec-hdr{color:#fff;text-align:center;padding:8px;font-size:13px;font-weight:700;border-radius:6px 6px 0 0}
+table{width:100%;border-collapse:collapse}
+th{padding:8px 9px;font-size:11px;font-weight:700;text-align:center;border:1px solid #9fa8da;background:#dbe4ff;color:#1a237e}
+td{padding:6px 9px;font-size:12px;text-align:center;border:1px solid #d1d9f5}
+.total-tr td{background:#dbe4ff;font-weight:800;font-size:13px}
+.ph-th{background:#2e7d32;color:#fff;border-color:#a5d6a7}
+.sum-row{display:flex;gap:10px;margin-top:12px}
+.sb{flex:1;border-radius:7px;padding:10px 12px;text-align:center}
+.sb .sl{font-size:11px;font-weight:700;margin-bottom:4px}
+.sb .sv{font-size:16px;font-weight:900}
+.sb-bl{background:#e8eaf6;border:1.5px solid #9fa8da}.sb-bl .sl{color:#3949ab}.sb-bl .sv{color:#1a237e}
+.sb-gn{background:#e8f5e9;border:1.5px solid #a5d6a7}.sb-gn .sl{color:#2e7d32}.sb-gn .sv{color:#1b5e20}
+.sb-rd{background:#ffebee;border:1.5px solid #ef9a9a}.sb-rd .sl{color:#c62828}.sb-rd .sv{color:#b71c1c}
+.sb-or{background:#fff3e0;border:1.5px solid #ffcc80}.sb-or .sl{color:#bf360c}.sb-or .sv{color:#e65100}
+.rc-row{margin-top:10px;background:#fff3e0;border:1.5px solid #ffcc80;border-radius:7px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px}
+.footer{margin-top:14px;border-top:1px solid #ccc;padding-top:6px;display:flex;justify-content:space-between;font-size:10px;color:#999}
+@media print{@page{size:A4;margin:8mm}body{margin:0}.page{width:100%;padding:8px}}
+</style></head><body>
+<div class="page">
+  <div class="hdr">
+    <div><div class="co-name">SKV SEAFOODS</div><div class="co-sub">RAMESHWARAM</div></div>
+    <div class="inv-box"><div class="inv-title-t">விலைப்பட்டியல்</div><div class="inv-title-e">(INVOICE)</div><div style="color:#1a237e;font-size:12px;font-weight:700;margin-top:5px;letter-spacing:.5px">${invNo}</div></div>
+  </div>
+  <div class="meta">
+    <div class="meta-box">
+      <div class="meta-label">👤 வாடிக்கையாளர்</div>
+      <div class="meta-val">${escH(customer)}</div>
+    </div>
+    <div class="meta-box">
+      <div class="meta-label">📅 தேதி : ${invDate}</div>
+      <div class="meta-label" style="margin-top:8px">📄 விலைப்பட்டியல் எண் : ${invNo}</div>
+    </div>
+    ${prevCredit>0?`<div class="meta-credit"><div class="cl">முன் பற்று</div><div class="cv">₹ ${fmtN(prevCredit)}</div></div>`:''}
+  </div>
+  <div class="sec-hdr" style="background:#1a237e">வாங்கிய மீன் விவரங்கள்</div>
+  <table style="margin-bottom:12px">
+    <thead><tr><th>மீன் வகை</th><th>எடை (கிலோ)</th><th>விலை / கிலோ (₹)</th><th>தொகை (₹)</th></tr></thead>
+    <tbody>${itemRows}</tbody>
+    <tfoot><tr class="total-tr"><td colspan="3" style="text-align:right;padding-right:14px">மொத்த விலை</td><td style="color:#1a237e;font-size:14px">₹ ${fmtN(totalInvoice)}</td></tr></tfoot>
+  </table>
+  <div class="sec-hdr" style="background:#1b5e20">கட்டண வரலாறு (PAYMENT HISTORY)</div>
+  <table style="margin-bottom:4px">
+    <thead><tr>
+      <th class="ph-th">தேதி</th><th class="ph-th">விவரம்</th><th class="ph-th">தொகை (₹)</th>
+      <th class="ph-th">மொத்த செலுத்திய தொகை (₹)</th><th class="ph-th">இருப்பு (₹) / பற்று (₹)</th>
+    </tr></thead>
+    <tbody>${payRows}</tbody>
+  </table>
+  <div class="sum-row">
+    <div class="sb sb-bl"><div class="sl">மொத்த விலை</div><div class="sv">₹ ${fmtN(totalInvoice)}</div></div>
+    <div class="sb sb-gn"><div class="sl">மொத்த செலுத்திய தொகை</div><div class="sv">₹ ${fmtN(totalPaid)}</div></div>
+    <div class="sb ${outstanding>0?'sb-rd':'sb-gn'}"><div class="sl">இருப்பு</div><div class="sv" style="color:${outstanding>0?'#b71c1c':'#1b5e20'}">₹ ${fmtN(outstanding)}</div></div>
+    <div class="sb sb-or"><div class="sl">பற்று</div><div class="sv">₹ ${fmtN(currentCredit)}</div></div>
+  </div>
+  <div class="rc-row" style="flex-direction:column;align-items:stretch;gap:6px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:13px;font-weight:800;color:#bf360c">புதுப்பிக்கப்பட்ட நடப்பு பற்று ✓ புதுப்பிக்கப்பட்டது</span>
+      <span style="font-size:18px;font-weight:900;color:#e65100">₹ ${fmtN(updatedRunning)}</span>
+    </div>
+    <div style="font-size:11px;color:#888;border-top:1px solid #ffcc80;padding-top:5px">
+      முன் பற்று ₹${fmtN(prevCredit)} + தற்போதைய பற்று ₹${fmtN(currentCredit)} = ₹${fmtN(updatedRunning)}
+    </div>
+  </div>
+  <div class="footer"><span>Printed : ${printedAt}</span><span>Page 1 / 1</span></div>
+</div>
+<script>window.onload=function(){document.fonts.ready.then(function(){setTimeout(function(){window.print();},400);});}<\/script>
+</body></html>`;
+
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  window.open(url,'_blank');
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+loadState();
+// Restore meta fields from saved state
+(function(){
+  try{
+    const s=localStorage.getItem(STORAGE_KEY);
+    if(s){
+      const d=JSON.parse(s);
+      if(d.customer) document.getElementById('customer').value=d.customer;
+      if(d.invDate)  document.getElementById('inv-date').value=d.invDate;
+      if(d.invNo)    document.getElementById('inv-no').value=d.invNo;
+    }
+  }catch(e){}
+})();
+renderItems();
+// meta field autosave
+['customer','inv-date','inv-no'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',saveState);
+  document.getElementById(id).addEventListener('change',saveState);
+});
+</script>
+</body>
+</html>
